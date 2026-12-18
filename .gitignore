@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+crash.log
+override.tf
+*_override.tf
+
+# Kubernetes / Helm
+*.tgz
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets — never commit these
+.env
+*.pem
+*.key
+kubeconfig
