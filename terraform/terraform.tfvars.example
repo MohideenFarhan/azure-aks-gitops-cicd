@@ -1,0 +1,7 @@
+project_name = "aks-gitops"
+environment  = "dev"
+location     = "centralindia"
+
+node_count   = 2
+node_vm_size = "Standard_B2s"
+acr_sku      = "Basic"

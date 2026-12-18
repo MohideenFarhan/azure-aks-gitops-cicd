@@ -1,0 +1,106 @@
+# Azure Pipelines alternative to the GitHub Actions workflows.
+# Create a variable group / pipeline variables for:
+#   azureServiceConnection, acrName, acrLoginServer,
+#   aksResourceGroup, aksClusterName
+# The service connection should use workload identity federation (no secrets).
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  imageName: azure-aks-gitops-cicd
+  namespace: production
+  release: azure-aks-gitops-cicd
+  pythonVersion: "3.12"
+
+stages:
+  - stage: CI
+    displayName: Lint, test, build and scan
+    jobs:
+      - job: LintTest
+        displayName: Lint and test
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: $(pythonVersion)
+          - script: pip install -r requirements-dev.txt
+            displayName: Install dependencies
+          - script: ruff check app tests
+            displayName: Lint (ruff)
+          - script: pytest -q
+            displayName: Run tests
+
+      - job: BuildScan
+        displayName: Build and scan image
+        dependsOn: LintTest
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - script: docker build -t $(imageName):$(Build.SourceVersion) .
+            displayName: Build Docker image
+          - script: |
+              docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                aquasec/trivy:latest image \
+                --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL \
+                $(imageName):$(Build.SourceVersion)
+            displayName: Scan image with Trivy
+          - script: |
+              helm lint helm/azure-aks-gitops-cicd
+              helm template $(release) helm/azure-aks-gitops-cicd > /dev/null
+            displayName: Lint Helm chart
+
+  - stage: CD
+    displayName: Deploy to AKS
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployAKS
+        displayName: Push to ACR and deploy with Helm
+        pool:
+          vmImage: ubuntu-latest
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  displayName: Build and push image to ACR
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az acr login --name "$(acrName)"
+                      docker build -t "$(acrLoginServer)/$(imageName):$(Build.SourceVersion)" .
+                      docker push "$(acrLoginServer)/$(imageName):$(Build.SourceVersion)"
+                - task: AzureCLI@2
+                  displayName: Deploy to AKS with Helm
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az aks get-credentials \
+                        --resource-group "$(aksResourceGroup)" \
+                        --name "$(aksClusterName)" \
+                        --overwrite-existing
+                      helm upgrade --install "$(release)" helm/azure-aks-gitops-cicd \
+                        --namespace "$(namespace)" \
+                        --create-namespace \
+                        --set image.repository="$(acrLoginServer)/$(imageName)" \
+                        --set image.tag="$(Build.SourceVersion)" \
+                        --set config.gitSha="$(Build.SourceVersion)" \
+                        --atomic \
+                        --timeout 5m
+                      kubectl rollout status "deployment/$(release)" \
+                        --namespace "$(namespace)" --timeout=180s

@@ -1,0 +1,13 @@
+apiVersion: v2
+name: azure-aks-gitops-cicd
+description: FastAPI demo service deployed to Azure AKS with Helm
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+maintainers:
+  - name: Mohideen Farhan
+keywords:
+  - aks
+  - azure
+  - fastapi
+  - gitops

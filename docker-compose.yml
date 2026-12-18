@@ -1,0 +1,22 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: azure-aks-gitops-cicd:local
+    container_name: azure-aks-gitops-cicd-api
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: azure-aks-gitops-cicd
+      APP_VERSION: 0.1.0
+      GIT_SHA: local
+      ENVIRONMENT: local
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

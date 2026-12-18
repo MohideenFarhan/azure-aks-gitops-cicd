@@ -1,0 +1,19 @@
+# Remote state example — copy to backend.tf and fill in your values.
+# Create the storage account once, outside this module, for example:
+#
+#   az group create --name rg-terraform-state --location centralindia
+#   az storage account create --name sttfstate<unique> \
+#     --resource-group rg-terraform-state --sku Standard_LRS
+#   az storage container create --name tfstate \
+#     --account-name sttfstate<unique>
+#
+# Then run: terraform init -migrate-state
+#
+# terraform {
+#   backend "azurerm" {
+#     resource_group_name  = "rg-terraform-state"
+#     storage_account_name = "sttfstate<unique>"
+#     container_name       = "tfstate"
+#     key                  = "azure-aks-gitops-cicd.tfstate"
+#   }
+# }

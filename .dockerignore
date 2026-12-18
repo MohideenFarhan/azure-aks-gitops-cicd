@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+tests
+helm
+terraform
+monitoring
+scripts
+*.md
+LICENSE
+Makefile
+azure-pipelines.yml
+docker-compose.yml

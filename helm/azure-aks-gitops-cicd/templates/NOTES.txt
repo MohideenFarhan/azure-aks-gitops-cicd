@@ -1,0 +1,8 @@
+Deployed {{ .Chart.Name }} {{ .Chart.AppVersion }}.
+
+Check the rollout:
+  kubectl rollout status deployment/{{ include "azure-aks-gitops-cicd.fullname" . }} -n {{ .Release.Namespace }}
+
+Port-forward for a quick smoke test:
+  kubectl port-forward svc/{{ include "azure-aks-gitops-cicd.fullname" . }} 8000:80 -n {{ .Release.Namespace }}
+  curl http://127.0.0.1:8000/healthz
